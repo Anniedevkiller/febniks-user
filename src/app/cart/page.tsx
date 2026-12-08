@@ -86,7 +86,14 @@ export default function CartPage() {
                   <div className="flex flex-col flex-grow justify-between py-1">
                     <div className="flex justify-between items-start gap-2">
                       <div>
-                        <h3 className="font-bold text-base text-gray-900">{item.name}</h3>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-bold text-base text-gray-900">{item.name}</h3>
+                          {item.sizeName && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-red-50 text-[var(--color-primary)] border border-red-100">
+                              {item.sizeName}
+                            </span>
+                          )}
+                        </div>
                         {item.description && (
                           <p className="text-xs text-gray-500 line-clamp-1 mt-0.5">
                             {item.description}

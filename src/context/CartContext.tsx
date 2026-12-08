@@ -3,13 +3,28 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export interface CartItem {
+  /** Composite cart line key: `${mealId}::${sizeId || "default"}` */
   id: string;
+  mealId: string;
+  sizeId?: string | null;
+  sizeName?: string | null;
   name: string;
   price: number;
   quantity: number;
   image: string;
   description?: string;
 }
+
+export type AddToCartInput = {
+  id?: string;
+  mealId?: string;
+  sizeId?: string | null;
+  sizeName?: string | null;
+  name: string;
+  price: number;
+  image: string;
+  description?: string;
+};
 
 interface FlyingItem {
   id: number;
@@ -20,13 +35,40 @@ interface FlyingItem {
 
 interface CartContextType {
   items: CartItem[];
-  addToCart: (item: Omit<CartItem, "quantity">, quantity?: number) => void;
-  removeFromCart: (id: string) => void;
-  updateQuantity: (id: string, quantity: number) => void;
+  addToCart: (item: AddToCartInput, quantity?: number) => void;
+  removeFromCart: (lineId: string) => void;
+  updateQuantity: (lineId: string, quantity: number) => void;
   clearCart: () => void;
   subtotal: number;
   totalItemsCount: number;
   triggerFlyToCart: (image: string, startX: number, startY: number) => void;
+}
+
+export function buildCartLineId(mealId: string, sizeId?: string | null): string {
+  return sizeId ? `${mealId}::${sizeId}` : `${mealId}::default`;
+}
+
+function normalizePersistedCart(raw: unknown): CartItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((entry) => entry && typeof entry === "object")
+    .map((entry: any) => {
+      const mealId = String(entry.mealId || (typeof entry.id === "string" ? entry.id.split("::")[0] : ""));
+      const sizeId = entry.sizeId ? String(entry.sizeId) : null;
+      const lineId = buildCartLineId(mealId, sizeId);
+      return {
+        id: lineId,
+        mealId,
+        sizeId,
+        sizeName: entry.sizeName ? String(entry.sizeName) : null,
+        name: String(entry.name || "Meal"),
+        price: Number(entry.price || 0),
+        quantity: Math.max(1, Number(entry.quantity || 1)),
+        image: String(entry.image || ""),
+        description: entry.description ? String(entry.description) : undefined,
+      };
+    })
+    .filter((item) => item.mealId.length > 0);
 }
 
 const CartContext = createContext<CartContextType>({
@@ -51,8 +93,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const savedCart = localStorage.getItem("febniks_cart");
     if (savedCart) {
       try {
-        setItems(JSON.parse(savedCart));
-      } catch (e) {
+        const parsed = JSON.parse(savedCart);
+        setItems(normalizePersistedCart(parsed));
+      } catch {
         console.error("Failed to parse cart session");
       }
     }
@@ -69,7 +112,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (!isClient) return;
 
     const updateCartPos = () => {
-      const cartEl = document.getElementById("cart-icon-header") || document.getElementById("cart-icon-mobile");
+      const cartEl =
+        document.getElementById("cart-icon-header") ||
+        document.getElementById("cart-icon-mobile");
       if (cartEl) {
         const rect = cartEl.getBoundingClientRect();
         setCartPos({
@@ -83,7 +128,6 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("resize", updateCartPos);
     window.addEventListener("scroll", updateCartPos);
 
-    // Also update periodically to handle dynamic shifts
     const interval = setInterval(updateCartPos, 1000);
 
     return () => {
@@ -93,32 +137,56 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isClient, flyingItems]);
 
-  const addToCart = (newItem: Omit<CartItem, "quantity">, quantity = 1) => {
+  const addToCart = (newItem: AddToCartInput, quantity = 1) => {
+    const mealId = String(newItem.mealId || newItem.id || "");
+    if (!mealId) return;
+    const sizeId = newItem.sizeId || null;
+    const sizeName = newItem.sizeName || null;
+    const lineId = buildCartLineId(mealId, sizeId);
+
     setItems((prevItems) => {
-      const existingItem = prevItems.find((item) => item.id === newItem.id);
+      const existingItem = prevItems.find((item) => item.id === lineId);
       if (existingItem) {
         return prevItems.map((item) =>
-          item.id === newItem.id
-            ? { ...item, quantity: item.quantity + quantity }
+          item.id === lineId
+            ? {
+                ...item,
+                price: Number(newItem.price || item.price),
+                sizeName: sizeName ?? item.sizeName,
+                quantity: item.quantity + quantity,
+              }
             : item
         );
       }
-      return [...prevItems, { ...newItem, quantity }];
+      return [
+        ...prevItems,
+        {
+          id: lineId,
+          mealId,
+          sizeId,
+          sizeName,
+          name: newItem.name,
+          price: Number(newItem.price || 0),
+          quantity,
+          image: newItem.image,
+          description: newItem.description,
+        },
+      ];
     });
   };
 
-  const removeFromCart = (id: string) => {
-    setItems((prevItems) => prevItems.filter((item) => item.id !== id));
+  const removeFromCart = (lineId: string) => {
+    setItems((prevItems) => prevItems.filter((item) => item.id !== lineId));
   };
 
-  const updateQuantity = (id: string, quantity: number) => {
+  const updateQuantity = (lineId: string, quantity: number) => {
     if (quantity <= 0) {
-      removeFromCart(id);
+      removeFromCart(lineId);
       return;
     }
     setItems((prevItems) =>
       prevItems.map((item) =>
-        item.id === id ? { ...item, quantity } : item
+        item.id === lineId ? { ...item, quantity } : item
       )
     );
   };
@@ -134,7 +202,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     ]);
   };
 
-  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = items.reduce(
+    (sum, item) => sum + Number(item.price || 0) * item.quantity,
+    0
+  );
   const totalItemsCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
@@ -153,7 +224,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       {isClient ? (
         <>
           {children}
-          
+
           {/* Flying clones container */}
           <div className="fixed inset-0 pointer-events-none z-[9999] overflow-hidden">
             <AnimatePresence>
@@ -177,10 +248,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                     exit={{ opacity: 0 }}
                     transition={{
                       duration: 0.75,
-                      ease: [0.25, 1, 0.5, 1], // Custom curve
+                      ease: [0.25, 1, 0.5, 1],
                     }}
                     onAnimationComplete={() => {
-                      setFlyingItems((prev) => prev.filter((f) => f.id !== item.id));
+                      setFlyingItems((prev) =>
+                        prev.filter((f) => f.id !== item.id)
+                      );
                     }}
                     className="fixed w-12 h-12 rounded-full overflow-hidden border-2 border-[var(--color-primary)] bg-white shadow-xl flex items-center justify-center"
                   >
@@ -201,4 +274,3 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const useCart = () => useContext(CartContext);
-

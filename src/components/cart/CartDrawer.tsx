@@ -51,15 +51,27 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 </div>
                 <div className="flex flex-col flex-grow py-1">
                   <div className="flex justify-between items-start gap-2">
-                    <h3 className="font-bold text-sm text-gray-900 line-clamp-2 leading-tight">{item.name}</h3>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-sm text-gray-900 line-clamp-2 leading-tight">
+                        {item.name}
+                      </h3>
+                      {item.sizeName && (
+                        <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-50 text-[var(--color-primary)] border border-red-100">
+                          {item.sizeName}
+                        </span>
+                      )}
+                    </div>
                     <button
+                      type="button"
                       onClick={() => removeFromCart(item.id)}
-                      className="text-gray-400 hover:text-red-500 transition-colors p-1 -mr-1 -mt-1 active:scale-90"
+                      className="text-gray-400 hover:text-red-500 transition-colors p-1 -mr-1 -mt-1 active:scale-90 shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                  <p className="font-black text-[var(--color-primary)] text-sm mt-1">{formatNaira(item.price)}</p>
+                  <p className="font-black text-[var(--color-primary)] text-sm mt-1">
+                    {formatNaira(item.price * item.quantity)}
+                  </p>
 
                   <div className="mt-auto flex items-center justify-between">
                     <div className="flex items-center bg-gray-50 border border-gray-200 rounded-full">

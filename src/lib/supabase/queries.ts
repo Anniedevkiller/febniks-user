@@ -1,5 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
-import { Category, Meal } from "@/lib/supabase/meals";
+import {
+  Category,
+  Meal,
+  MEAL_SELECT_QUERY,
+  normalizeMeal,
+} from "@/lib/supabase/meals";
 
 export async function getActiveCategoriesServer(): Promise<{
   data: Category[];
@@ -30,9 +35,7 @@ export async function getFeaturedMealsServer(limit = 4): Promise<{
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("meals")
-      .select(
-        "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-      )
+      .select(MEAL_SELECT_QUERY)
       .eq("is_available", true)
       .eq("is_featured", true)
       .order("created_at", { ascending: false })
@@ -41,9 +44,12 @@ export async function getFeaturedMealsServer(limit = 4): Promise<{
     if (error) {
       return { data: [], error: error.message };
     }
-    return { data: (data as unknown as Meal[]) ?? [], error: null };
+    return { data: (data ?? []).map(normalizeMeal), error: null };
   } catch (err: any) {
-    return { data: [], error: err?.message || "Failed to fetch featured meals." };
+    return {
+      data: [],
+      error: err?.message || "Failed to fetch featured meals.",
+    };
   }
 }
 
@@ -55,9 +61,7 @@ export async function getAvailableMealsServer(): Promise<{
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("meals")
-      .select(
-        "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-      )
+      .select(MEAL_SELECT_QUERY)
       .eq("is_available", true)
       .order("is_featured", { ascending: false })
       .order("created_at", { ascending: false });
@@ -65,7 +69,7 @@ export async function getAvailableMealsServer(): Promise<{
     if (error) {
       return { data: [], error: error.message };
     }
-    return { data: (data as unknown as Meal[]) ?? [], error: null };
+    return { data: (data ?? []).map(normalizeMeal), error: null };
   } catch (err: any) {
     return { data: [], error: err?.message || "Failed to fetch meals." };
   }
@@ -79,9 +83,7 @@ export async function getMealBySlugServer(slugOrId: string): Promise<{
     const supabase = await createClient();
     const { data: bySlug, error: slugErr } = await supabase
       .from("meals")
-      .select(
-        "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-      )
+      .select(MEAL_SELECT_QUERY)
       .eq("is_available", true)
       .eq("slug", slugOrId)
       .maybeSingle();
@@ -90,7 +92,7 @@ export async function getMealBySlugServer(slugOrId: string): Promise<{
       return { data: null, error: slugErr.message };
     }
     if (bySlug) {
-      return { data: bySlug as unknown as Meal, error: null };
+      return { data: normalizeMeal(bySlug), error: null };
     }
 
     const isUuid =
@@ -100,9 +102,7 @@ export async function getMealBySlugServer(slugOrId: string): Promise<{
     if (isUuid) {
       const { data: byId, error: idErr } = await supabase
         .from("meals")
-        .select(
-          "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-        )
+        .select(MEAL_SELECT_QUERY)
         .eq("is_available", true)
         .eq("id", slugOrId)
         .maybeSingle();
@@ -110,12 +110,14 @@ export async function getMealBySlugServer(slugOrId: string): Promise<{
       if (idErr) {
         return { data: null, error: idErr.message };
       }
-      return { data: (byId as unknown as Meal) ?? null, error: null };
+      return { data: byId ? normalizeMeal(byId) : null, error: null };
     }
 
     return { data: null, error: null };
   } catch (err: any) {
-    return { data: null, error: err?.message || "Failed to fetch meal details." };
+    return {
+      data: null,
+      error: err?.message || "Failed to fetch meal details.",
+    };
   }
 }
-

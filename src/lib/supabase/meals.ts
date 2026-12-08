@@ -11,6 +11,15 @@ export interface Category {
   is_active: boolean;
 }
 
+export interface MealSize {
+  id: string;
+  meal_id: string;
+  name: "single" | "medium" | "large" | "family" | string;
+  price: number;
+  is_available: boolean;
+  sort_order: number;
+}
+
 export interface Meal {
   id: string;
   name: string;
@@ -26,7 +35,11 @@ export interface Meal {
     name: string;
     slug: string;
   } | null;
+  meal_sizes?: MealSize[] | null;
 }
+
+export const MEAL_SELECT_QUERY =
+  "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug), meal_sizes(id, meal_id, name, price, is_available, sort_order)";
 
 export function formatNaira(amount: number | string | null | undefined): string {
   const numericAmount =
@@ -35,6 +48,67 @@ export function formatNaira(amount: number | string | null | undefined): string 
     style: "currency",
     currency: "NGN",
   }).format(Number.isFinite(numericAmount) ? numericAmount : 0);
+}
+
+export function formatSizeLabel(sizeName?: string | null): string {
+  if (!sizeName) return "";
+  const normalized = sizeName.trim().toLowerCase();
+  switch (normalized) {
+    case "single":
+      return "Single";
+    case "medium":
+      return "Medium";
+    case "large":
+      return "Large";
+    case "family":
+    case "family size":
+    case "family_size":
+      return "Family size";
+    default:
+      return sizeName
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+}
+
+export function getAvailableMealSizes(
+  mealOrSizes?: Pick<Meal, "meal_sizes"> | MealSize[] | null
+): MealSize[] {
+  const raw = Array.isArray(mealOrSizes)
+    ? mealOrSizes
+    : mealOrSizes?.meal_sizes ?? [];
+
+  return raw
+    .filter((s) => s && s.is_available !== false)
+    .map((s) => ({
+      ...s,
+      price: Number(s.price ?? 0),
+      sort_order: Number(s.sort_order ?? 0),
+    }))
+    .sort((a, b) => a.sort_order - b.sort_order || a.price - b.price);
+}
+
+export function getMealDisplayPrice(
+  meal: Pick<Meal, "price" | "meal_sizes">
+): {
+  amount: number;
+  hasSizes: boolean;
+  sizes: MealSize[];
+} {
+  const sizes = getAvailableMealSizes(meal.meal_sizes);
+  if (sizes.length > 0) {
+    const minPrice = Math.min(...sizes.map((s) => Number(s.price || 0)));
+    return { amount: minPrice, hasSizes: true, sizes };
+  }
+  return { amount: Number(meal.price || 0), hasSizes: false, sizes: [] };
+}
+
+export function normalizeMeal(raw: any): Meal {
+  return {
+    ...raw,
+    price: Number(raw?.price ?? 0),
+    meal_sizes: getAvailableMealSizes(raw?.meal_sizes),
+  };
 }
 
 export function getMealImageUrl(imageUrl?: string | null): string {
@@ -59,12 +133,14 @@ export function getMealImageUrl(imageUrl?: string | null): string {
 
 export function getCategoryIcon(slugOrName: string): string {
   const key = slugOrName.toLowerCase();
+  if (key.includes("main") || key.includes("dish")) return "🍛";
   if (key.includes("fish")) return "🐟";
   if (key.includes("grill")) return "🔥";
   if (key.includes("pepper") || key.includes("soup")) return "🥣";
   if (key.includes("fried")) return "🍤";
   if (key.includes("side")) return "🍌";
-  if (key.includes("drink")) return "🥤";
+  if (key.includes("drink") || key.includes("organic") || key.includes("juice"))
+    return "🥤";
   if (key.includes("special")) return "⭐";
   return "🍽️";
 }
@@ -88,9 +164,7 @@ export async function fetchFeaturedMeals(limit = 4): Promise<Meal[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("meals")
-    .select(
-      "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-    )
+    .select(MEAL_SELECT_QUERY)
     .eq("is_available", true)
     .eq("is_featured", true)
     .order("created_at", { ascending: false })
@@ -100,16 +174,14 @@ export async function fetchFeaturedMeals(limit = 4): Promise<Meal[]> {
     throw new Error(error.message);
   }
 
-  return (data as unknown as Meal[]) ?? [];
+  return (data ?? []).map(normalizeMeal);
 }
 
 export async function fetchAvailableMeals(): Promise<Meal[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("meals")
-    .select(
-      "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-    )
+    .select(MEAL_SELECT_QUERY)
     .eq("is_available", true)
     .order("is_featured", { ascending: false })
     .order("created_at", { ascending: false });
@@ -118,16 +190,14 @@ export async function fetchAvailableMeals(): Promise<Meal[]> {
     throw new Error(error.message);
   }
 
-  return (data as unknown as Meal[]) ?? [];
+  return (data ?? []).map(normalizeMeal);
 }
 
 export async function fetchMealBySlug(slugOrId: string): Promise<Meal | null> {
   const supabase = createClient();
   const { data: bySlug, error: slugErr } = await supabase
     .from("meals")
-    .select(
-      "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-    )
+    .select(MEAL_SELECT_QUERY)
     .eq("is_available", true)
     .eq("slug", slugOrId)
     .maybeSingle();
@@ -136,7 +206,7 @@ export async function fetchMealBySlug(slugOrId: string): Promise<Meal | null> {
     throw new Error(slugErr.message);
   }
   if (bySlug) {
-    return bySlug as unknown as Meal;
+    return normalizeMeal(bySlug);
   }
 
   const isUuid =
@@ -146,9 +216,7 @@ export async function fetchMealBySlug(slugOrId: string): Promise<Meal | null> {
   if (isUuid) {
     const { data: byId, error: idErr } = await supabase
       .from("meals")
-      .select(
-        "id, name, slug, description, price, image_url, category_id, is_available, is_featured, categories(id, name, slug)"
-      )
+      .select(MEAL_SELECT_QUERY)
       .eq("is_available", true)
       .eq("id", slugOrId)
       .maybeSingle();
@@ -156,7 +224,7 @@ export async function fetchMealBySlug(slugOrId: string): Promise<Meal | null> {
     if (idErr) {
       throw new Error(idErr.message);
     }
-    return (byId as unknown as Meal) ?? null;
+    return byId ? normalizeMeal(byId) : null;
   }
 
   return null;

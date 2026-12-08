@@ -4,7 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { useState, useEffect } from "react";
-import { FALLBACK_MEAL_IMAGE, formatNaira, getMealImageUrl } from "@/lib/supabase/meals";
+import {
+  FALLBACK_MEAL_IMAGE,
+  formatNaira,
+  getAvailableMealSizes,
+  getMealDisplayPrice,
+  getMealImageUrl,
+  MealSize,
+} from "@/lib/supabase/meals";
 
 interface FoodCardProps {
   id: string;
@@ -12,6 +19,7 @@ interface FoodCardProps {
   name: string;
   description: string | null;
   price: number;
+  sizes?: MealSize[] | null;
   image?: string | null;
   badge?: string;
   onAdd: (e?: React.MouseEvent) => void;
@@ -26,6 +34,7 @@ export function FoodCard({
   name,
   description,
   price,
+  sizes,
   image,
   badge,
   onAdd,
@@ -37,6 +46,12 @@ export function FoodCard({
   useEffect(() => {
     setImgSrc(getMealImageUrl(image));
   }, [image]);
+
+  const availableSizes = getAvailableMealSizes(sizes);
+  const { amount: displayAmount, hasSizes } = getMealDisplayPrice({
+    price,
+    meal_sizes: availableSizes,
+  });
 
   const detailHref = `/menu/${encodeURIComponent(slug || id)}`;
 
@@ -72,10 +87,16 @@ export function FoodCard({
 
         <button
           type="button"
-          aria-label={`Add ${name} to cart`}
+          aria-label={
+            hasSizes ? `Choose size for ${name}` : `Add ${name} to cart`
+          }
           onClick={(e) => {
             e.stopPropagation();
-            onAdd(e);
+            if (hasSizes && onClick) {
+              onClick();
+            } else {
+              onAdd(e);
+            }
           }}
           className="absolute bottom-3 right-3 w-10 h-10 bg-white text-gray-900 rounded-full shadow-[0_4px_12px_rgba(0,0,0,0.12)] flex items-center justify-center hover:bg-[var(--color-primary)] hover:text-white transition-all active:scale-90"
         >
@@ -95,7 +116,7 @@ export function FoodCard({
         </p>
         <div className="flex items-center justify-between pt-2 border-t border-gray-50">
           <span className="font-black text-gray-900 text-base tracking-tight">
-            {formatNaira(price)}
+            {hasSizes ? `From ${formatNaira(displayAmount)}` : formatNaira(displayAmount)}
           </span>
           <Link
             href={detailHref}

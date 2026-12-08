@@ -98,6 +98,7 @@ export default function CustomerHomePage() {
     price: Number(meal.price || 0),
     image: getMealImageUrl(meal.image_url),
     category: meal.categories?.name || "Fish Meals",
+    sizes: meal.meal_sizes ?? [],
   });
 
   return (
@@ -369,6 +370,7 @@ export default function CustomerHomePage() {
                     name={meal.name}
                     description={meal.description}
                     price={Number(meal.price || 0)}
+                    sizes={meal.meal_sizes}
                     image={meal.image_url}
                     badge={
                       meal.is_featured
@@ -381,7 +383,7 @@ export default function CustomerHomePage() {
                         triggerFlyToCart(foodItem.image, e.clientX, e.clientY);
                       }
                       addToCart({
-                        id: foodItem.id,
+                        mealId: foodItem.id,
                         name: foodItem.name,
                         price: foodItem.price,
                         image: foodItem.image,
@@ -412,7 +414,9 @@ export default function CustomerHomePage() {
               }
               addToCart(
                 {
-                  id: item.id,
+                  mealId: item.id,
+                  sizeId: item.sizeId ?? null,
+                  sizeName: item.sizeName ?? null,
                   name: item.name,
                   price: item.price,
                   image: item.image,
@@ -420,7 +424,9 @@ export default function CustomerHomePage() {
                 },
                 quantity
               );
-              toast.success(`Added ${quantity} ${item.name}(s) to order.`);
+              toast.success(
+                `Added ${quantity} ${item.name}${item.sizeName ? ` (${item.sizeName})` : ""}(s) to order.`
+              );
               setSelectedItem(null);
             }}
           />

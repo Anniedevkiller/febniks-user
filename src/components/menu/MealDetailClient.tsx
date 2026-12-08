@@ -8,6 +8,8 @@ import { useCart } from "@/context/CartContext";
 import {
   FALLBACK_MEAL_IMAGE,
   formatNaira,
+  formatSizeLabel,
+  getAvailableMealSizes,
   getMealImageUrl,
   Meal,
 } from "@/lib/supabase/meals";
@@ -19,23 +21,39 @@ import {
   Sparkles,
   ShieldCheck,
   Fish,
+  Check,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
 export function MealDetailClient({ meal }: { meal: Meal }) {
   const { addToCart, triggerFlyToCart } = useCart();
+  const availableSizes = getAvailableMealSizes(meal.meal_sizes);
+
+  const [selectedSizeId, setSelectedSizeId] = useState<string | null>(
+    availableSizes[0]?.id ?? null
+  );
   const [quantity, setQuantity] = useState(1);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [imgSrc, setImgSrc] = useState<string>(getMealImageUrl(meal.image_url));
 
-  const unitPrice = Number(meal.price || 0);
+  const selectedSize =
+    availableSizes.find((s) => s.id === selectedSizeId) ??
+    availableSizes[0] ??
+    null;
+
+  const unitPrice = selectedSize
+    ? Number(selectedSize.price)
+    : Number(meal.price || 0);
   const totalPrice = unitPrice * quantity;
 
   const handleAddToCart = (e: React.MouseEvent) => {
+    const sizeLabel = selectedSize ? formatSizeLabel(selectedSize.name) : null;
     triggerFlyToCart(imgSrc, e.clientX, e.clientY);
     addToCart(
       {
-        id: meal.id,
+        mealId: meal.id,
+        sizeId: selectedSize?.id ?? null,
+        sizeName: sizeLabel,
         name: meal.name,
         price: unitPrice,
         image: imgSrc,
@@ -43,7 +61,9 @@ export function MealDetailClient({ meal }: { meal: Meal }) {
       },
       quantity
     );
-    toast.success(`Added ${quantity}x ${meal.name} to your cart!`);
+    toast.success(
+      `Added ${quantity}x ${meal.name}${sizeLabel ? ` (${sizeLabel})` : ""} to your cart!`
+    );
   };
 
   return (
@@ -101,14 +121,64 @@ export function MealDetailClient({ meal }: { meal: Meal }) {
                 {meal.name}
               </h1>
 
-              <p className="text-3xl font-black text-[var(--color-primary)] mb-6">
+              <p className="text-3xl font-black text-[var(--color-primary)] mb-5">
                 {formatNaira(unitPrice)}
               </p>
 
-              <p className="text-gray-600 font-medium leading-relaxed text-base mb-8">
+              <p className="text-gray-600 font-medium leading-relaxed text-base mb-6">
                 {meal.description ||
                   "Freshly harvested from our Abuja fish farm, seasoned with authentic spices, and prepared fresh to order."}
               </p>
+
+              {availableSizes.length > 0 && (
+                <div className="mb-7">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-black uppercase tracking-wider text-gray-400">
+                      Select Size
+                    </span>
+                    {selectedSize && (
+                      <span className="text-xs font-bold text-[var(--color-primary)]">
+                        {formatSizeLabel(selectedSize.name)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {availableSizes.map((size) => {
+                      const isSelected = selectedSize?.id === size.id;
+                      return (
+                        <button
+                          key={size.id}
+                          type="button"
+                          onClick={() => setSelectedSizeId(size.id)}
+                          className={`p-3.5 rounded-2xl border text-left transition-all active:scale-[0.98] ${
+                            isSelected
+                              ? "border-[var(--color-primary)] bg-red-50/70 text-[var(--color-primary)] ring-2 ring-[var(--color-primary)]/15 shadow-2xs"
+                              : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50 text-gray-800"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-black">
+                              {formatSizeLabel(size.name)}
+                            </span>
+                            {isSelected && (
+                              <Check className="w-4 h-4 shrink-0 text-[var(--color-primary)]" />
+                            )}
+                          </div>
+                          <span
+                            className={`block text-xs font-bold mt-1 ${
+                              isSelected
+                                ? "text-[var(--color-primary)]"
+                                : "text-gray-500"
+                            }`}
+                          >
+                            {formatNaira(size.price)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3 mb-8">
                 <div className="p-3.5 rounded-2xl bg-[#FCFAF6] border border-gray-100 flex items-center gap-3">
@@ -169,4 +239,3 @@ export function MealDetailClient({ meal }: { meal: Meal }) {
     </div>
   );
 }
-

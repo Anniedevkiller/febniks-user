@@ -6,7 +6,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { createClient } from "@/lib/supabase/client";
-import { formatNaira } from "@/lib/supabase/meals";
+import { formatNaira, formatSizeLabel } from "@/lib/supabase/meals";
 
 interface OrderItemRow {
   id: string;
@@ -14,6 +14,8 @@ interface OrderItemRow {
   unit_price?: number;
   price?: number;
   meal_name?: string;
+  size_id?: string | null;
+  size_name?: string | null;
   meals?: {
     name: string;
   } | null;
@@ -189,17 +191,36 @@ export default function OrdersPage() {
                         Items Ordered:
                       </p>
                       <ul className="space-y-2">
-                        {items.map((item) => (
-                          <li
-                            key={item.id}
-                            className="flex items-center gap-3 text-sm text-gray-600 font-medium bg-gray-50/50 p-2.5 rounded-lg border border-gray-50"
-                          >
-                            <div className="w-2 h-2 rounded-full bg-[var(--color-primary)] opacity-60" />
-                            <span>
-                              {item.quantity}x {item.meals?.name || item.meal_name || "Meal"}
-                            </span>
-                          </li>
-                        ))}
+                        {items.map((item) => {
+                          const lineUnit = Number(item.unit_price ?? item.price ?? 0);
+                          const sizeLabel = item.size_name
+                            ? formatSizeLabel(item.size_name)
+                            : null;
+                          return (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-3 text-sm text-gray-700 font-medium bg-gray-50/70 p-2.5 rounded-lg border border-gray-100"
+                            >
+                              <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                                <div className="w-2 h-2 rounded-full bg-[var(--color-primary)] opacity-60 shrink-0" />
+                                <span className="font-semibold text-gray-800">
+                                  {item.quantity}x{" "}
+                                  {item.meals?.name || item.meal_name || "Meal"}
+                                </span>
+                                {sizeLabel && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-50 text-[var(--color-primary)] border border-red-100">
+                                    {sizeLabel}
+                                  </span>
+                                )}
+                              </div>
+                              {lineUnit > 0 && (
+                                <span className="text-xs font-bold text-gray-900 shrink-0">
+                                  {formatNaira(lineUnit * item.quantity)}
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
                       </ul>
                     </div>
                   )}
