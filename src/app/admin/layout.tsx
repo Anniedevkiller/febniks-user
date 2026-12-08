@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { LayoutDashboard, Utensils, ListOrdered, Settings, LogOut } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { FebniksLogo } from "@/components/brand/FebniksLogo";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -17,8 +18,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-gray-50 flex">
       <aside className="w-64 bg-gray-900 border-r border-gray-800 flex-col hidden md:flex">
         <div className="p-6 border-b border-gray-800">
-          <Link href="/" className="text-2xl font-black tracking-tighter text-white">
-            FEBNIKS <span className="text-[var(--color-primary)]">ADMIN</span>
+          <Link href="/" className="inline-flex items-center gap-2.5 text-xl font-black tracking-tighter text-white">
+            <FebniksLogo variant="mark" tone="dark" size="sm" />
+            <span>
+              FEBNIKS <span className="text-[var(--color-primary)]">ADMIN</span>
+            </span>
           </Link>
         </div>
         
@@ -52,8 +56,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       <main className="flex-grow flex flex-col h-screen overflow-hidden">
         <header className="md:hidden bg-gray-900 border-b border-gray-800 p-4 flex justify-between items-center shrink-0">
-          <Link href="/" className="text-xl font-black tracking-tighter text-white">
-            FEBNIKS <span className="text-[var(--color-primary)]">ADMIN</span>
+          <Link href="/" className="inline-flex items-center gap-2 text-lg font-black tracking-tighter text-white">
+            <FebniksLogo variant="mark" tone="dark" size="sm" />
+            <span>
+              FEBNIKS <span className="text-[var(--color-primary)]">ADMIN</span>
+            </span>
           </Link>
           <Link href="/" className="text-gray-400 p-2 hover:text-white bg-gray-800 rounded-lg">
             <LogOut className="w-5 h-5" />

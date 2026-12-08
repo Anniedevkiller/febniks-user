@@ -1,6 +1,6 @@
 "use client";
 import { Header } from "@/components/layout/Header";
-import { ArrowLeft, Clock, Eye, RefreshCw, ShoppingBag, AlertCircle } from "lucide-react";
+import { ArrowLeft, Clock, Eye, RefreshCw, ShoppingBag, AlertCircle, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -204,12 +204,18 @@ export default function OrdersPage() {
                     </div>
                   )}
 
-                  <div className="flex gap-3">
+                  <div className="flex flex-wrap gap-3">
                     <Link
                       href={`/track/${order.id}`}
                       className="flex-1 sm:flex-none px-6 py-3.5 bg-[var(--color-primary)] text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-red-700 transition-all active:scale-[0.98] shadow-lg shadow-red-900/20"
                     >
                       <Eye className="w-5 h-5" /> Track Order Status
+                    </Link>
+                    <Link
+                      href={`/support/new?orderId=${encodeURIComponent(order.id)}`}
+                      className="flex-1 sm:flex-none px-5 py-3.5 bg-red-50 text-[var(--color-primary)] border border-red-200 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-red-100 transition-all"
+                    >
+                      <AlertTriangle className="w-4 h-4" /> Report a problem
                     </Link>
                   </div>
                 </div>

@@ -5,6 +5,7 @@ import { Suspense, useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { FebniksLogo } from "@/components/brand/FebniksLogo";
 
 function LoginContent() {
   const searchParams = useSearchParams();
@@ -86,9 +87,10 @@ function LoginContent() {
         <div className="text-center mb-8">
           <Link
             href="/"
-            className="inline-block text-2xl font-black tracking-tighter text-[var(--color-primary)] mb-3"
+            aria-label="FEBNIKS Fish Cuisine Home"
+            className="inline-flex justify-center mb-4 hover:opacity-95 transition-opacity"
           >
-            FEBNIKS KITCHEN
+            <FebniksLogo variant="full" tone="light" size="md" />
           </Link>
           <h1 className="text-3xl font-black tracking-tight text-gray-900 mb-2">
             Sign in or create an account

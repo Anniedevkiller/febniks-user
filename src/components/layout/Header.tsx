@@ -11,11 +11,13 @@ import {
   ClipboardList,
   LogOut,
   Home,
+  LifeBuoy,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
+import { FebniksLogo } from "@/components/brand/FebniksLogo";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface HeaderProps {
@@ -94,9 +96,10 @@ export function Header({
           <div className="flex items-center gap-4 lg:gap-6 shrink-0">
             <Link
               href="/"
-              className="text-2xl font-black tracking-tighter text-[var(--color-primary)]"
+              aria-label="FEBNIKS Fish Cuisine Home"
+              className="inline-flex items-center hover:opacity-90 transition-opacity"
             >
-              FEBNIKS
+              <FebniksLogo variant="horizontal" tone="light" size="md" />
             </Link>
 
             <nav className="hidden md:flex items-center gap-1 bg-gray-100/80 p-1 rounded-full border border-gray-200/60">
@@ -132,6 +135,17 @@ export function Header({
               >
                 <ClipboardList className="w-3.5 h-3.5" />
                 My Orders
+              </Link>
+              <Link
+                href="/support"
+                className={`flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-bold transition-all ${
+                  pathname?.startsWith("/support")
+                    ? "bg-white text-gray-900 shadow-xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                <LifeBuoy className="w-3.5 h-3.5" />
+                Contact support
               </Link>
             </nav>
 
@@ -219,6 +233,14 @@ export function Header({
             >
               Menu
             </Link>
+            <Link
+              href="/support"
+              aria-label="Contact support"
+              className="md:hidden inline-flex items-center gap-1 text-xs font-bold bg-gray-100 text-gray-700 px-3 py-2 rounded-full border border-gray-200 hover:bg-gray-200 transition-colors"
+            >
+              <LifeBuoy className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+              <span className="hidden xs:inline">Support</span>
+            </Link>
 
             {isAuthenticated && user ? (
               <div className="relative">
@@ -278,6 +300,14 @@ export function Header({
                         >
                           <User className="w-4 h-4 text-[var(--color-primary)]" />
                           <span>Profile</span>
+                        </Link>
+                        <Link
+                          href="/support"
+                          onClick={() => setIsUserDropdownOpen(false)}
+                          className="flex items-center gap-3 px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                        >
+                          <LifeBuoy className="w-4 h-4 text-[var(--color-primary)]" />
+                          <span>Contact support</span>
                         </Link>
                       </div>
 

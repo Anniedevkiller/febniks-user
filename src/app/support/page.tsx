@@ -1,131 +1,272 @@
 "use client";
-import { Header } from "@/components/layout/Header";
-import { ArrowLeft, Send, Sparkles, User, Info } from "lucide-react";
+
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Header } from "@/components/layout/Header";
+import { Footer } from "@/components/layout/Footer";
 import { useAuth } from "@/context/AuthContext";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import {
+  SupportTicket,
+  formatSupportRelativeTime,
+  getTicketStatusMeta,
+  getTicketTypeLabel,
+} from "@/lib/supabase/support";
+import {
+  ArrowLeft,
+  Plus,
+  LifeBuoy,
+  MessageSquare,
+  Clock,
+  AlertCircle,
+  RefreshCw,
+  ChevronRight,
+  Package,
+} from "lucide-react";
 
-type Message = { id: string; text: string; sender: "user" | "bot" | "agent"; time: string };
+export default function SupportTicketsPage() {
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const router = useRouter();
 
-export default function SupportPage() {
-  const { user } = useAuth();
-  const [messages, setMessages] = useState<Message[]>([
-    { id: "1", text: `Hi ${user?.name || 'there'}! I'm the Febniks Assistant. How can I help you today?`, sender: "bot", time: "10:00 AM" }
-  ]);
-  const [input, setInput] = useState("");
-  const endRef = useRef<HTMLDivElement>(null);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadTickets = useCallback(async () => {
+    if (authLoading) return;
+
+    if (!isAuthenticated || !user?.id) {
+      router.replace("/login?next=/support");
+      return;
+    }
+
+    if (!isSupabaseConfigured()) {
+      setErrorMessage("Support service is not configured right now.");
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const supabase = createClient();
+      const { data: ticketRows, error: ticketError } = await supabase
+        .from("support_tickets")
+        .select(
+          "id, ticket_number, user_id, order_id, subject, type, priority, status, created_at"
+        )
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (ticketError) {
+        throw new Error(ticketError.message);
+      }
+
+      const rawTickets = (ticketRows as SupportTicket[]) ?? [];
+      if (rawTickets.length === 0) {
+        setTickets([]);
+        return;
+      }
+
+      const ticketIds = rawTickets.map((t) => t.id);
+      const { data: messageRows } = await supabase
+        .from("support_messages")
+        .select("ticket_id, created_at")
+        .in("ticket_id", ticketIds)
+        .order("created_at", { ascending: false });
+
+      const latestByTicket = new Map<string, string>();
+      if (messageRows) {
+        for (const msg of messageRows as {
+          ticket_id: string;
+          created_at: string;
+        }[]) {
+          if (!latestByTicket.has(msg.ticket_id)) {
+            latestByTicket.set(msg.ticket_id, msg.created_at);
+          }
+        }
+      }
+
+      const enriched = rawTickets
+        .map((ticket) => ({
+          ...ticket,
+          last_activity:
+            latestByTicket.get(ticket.id) || ticket.created_at,
+        }))
+        .sort((a, b) => {
+          const timeA = new Date(a.last_activity || a.created_at).getTime();
+          const timeB = new Date(b.last_activity || b.created_at).getTime();
+          return timeB - timeA;
+        });
+
+      setTickets(enriched);
+    } catch (err: any) {
+      setErrorMessage(
+        err?.message || "Could not load your support tickets."
+      );
+      setTickets([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [authLoading, isAuthenticated, user?.id, router]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  const handleSend = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!input.trim()) return;
-
-    const newMsg: Message = { id: Date.now().toString(), text: input, sender: "user", time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) };
-    setMessages(prev => [...prev, newMsg]);
-    setInput("");
-
-    // Simulate Agent Reply
-    setTimeout(() => {
-      setMessages(prev => [...prev, {
-        id: (Date.now() + 1).toString(),
-        text: "Thanks for reaching out! A customer service agent will be with you shortly. Your priority ticket has been created.",
-        sender: "agent",
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }]);
-    }, 1500);
-  };
+    loadTickets();
+  }, [loadTickets]);
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-[#FCFAF6] flex flex-col font-sans text-gray-900">
       <Header />
-      
-      <main className="flex-grow container mx-auto px-4 max-w-4xl py-6 md:py-10 animate-in fade-in slide-in-from-bottom-4 duration-500 h-[calc(100vh-100px)] flex flex-col">
-        
-        <div className="flex items-center justify-between mb-6">
-          <Link href="/profile" className="inline-flex items-center text-sm font-bold text-gray-500 hover:text-[var(--color-primary)] transition-colors bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100">
+
+      <main className="flex-grow container mx-auto px-4 max-w-4xl py-8 md:py-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <Link
+            href="/home"
+            className="inline-flex items-center text-sm font-bold text-gray-600 hover:text-[var(--color-primary)] transition-colors bg-white px-4 py-2 rounded-full shadow-2xs border border-gray-200"
+          >
             <ArrowLeft className="w-4 h-4 mr-2" />
-            Back
+            Back to Home
           </Link>
-          <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 rounded-full text-xs font-bold border border-green-100">
-            <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" /> Live Support Online
+
+          <Link
+            href="/support/new"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--color-primary)] text-white font-black text-sm hover:bg-red-700 transition-all shadow-md shadow-red-900/15 active:scale-[0.98]"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New ticket</span>
+          </Link>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-[var(--color-primary)] bg-red-50 px-3 py-1 rounded-full mb-2">
+              <LifeBuoy className="w-3.5 h-3.5" /> Customer Support
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-black text-gray-900 tracking-tight">
+              My Support Tickets
+            </h1>
+            <p className="text-sm sm:text-base text-gray-500 font-medium mt-1">
+              Track your conversations with the FEBNIKS support team or open a new request.
+            </p>
           </div>
         </div>
-        
-        <div className="flex-grow bg-white rounded-3xl border border-gray-100 shadow-xl shadow-black/5 overflow-hidden flex flex-col">
-          {/* Chat Header */}
-          <div className="bg-gray-900 p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 bg-[var(--color-accent)] rounded-full flex items-center justify-center shadow-inner shrink-0">
-                <Sparkles className="w-6 h-6 text-gray-900" />
-              </div>
-              <div>
-                <h2 className="text-xl font-black text-white tracking-tight">Febniks Support</h2>
-                <p className="text-xs text-gray-400 font-medium">Usually replies in under 5 minutes</p>
-              </div>
-            </div>
-            <button className="text-xs font-bold bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-full transition-colors flex items-center gap-1.5 backdrop-blur-sm border border-white/10">
-              <Info className="w-3 h-3" /> FAQs
-            </button>
-          </div>
 
-          {/* Chat Flow */}
-          <div className="flex-grow p-6 overflow-y-auto bg-gray-50/50 space-y-6">
-            <div className="text-center text-xs font-bold text-gray-400 tracking-widest uppercase mb-8">Today</div>
-            
-            {messages.map((msg) => (
-              <div key={msg.id} className={`flex w-full ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`flex gap-3 max-w-[85%] md:max-w-[70%] ${msg.sender === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                  
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-auto ${
-                    msg.sender === 'user' ? 'bg-gray-200' : 
-                    msg.sender === 'bot' ? 'bg-gray-900' : 'bg-[var(--color-primary)]'
-                  }`}>
-                    {msg.sender === 'user' ? <User className="w-4 h-4 text-gray-600" /> : <Sparkles className="w-4 h-4 text-white" />}
-                  </div>
-                  
-                  <div>
-                    <div className={`p-4 rounded-2xl ${
-                      msg.sender === 'user' 
-                        ? 'bg-[var(--color-primary)] text-white rounded-br-sm shadow-md' 
-                        : 'bg-white text-gray-800 border border-gray-100 shadow-sm rounded-bl-sm'
-                    }`}>
-                      <p className="text-sm font-medium leading-relaxed">{msg.text}</p>
-                    </div>
-                    <span className={`text-[10px] font-bold text-gray-400 mt-1 block ${msg.sender === 'user' ? 'text-right' : 'text-left'}`}>
-                      {msg.time}
-                    </span>
-                  </div>
-                  
+        {isLoading || authLoading ? (
+          <div className="space-y-4">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div
+                key={i}
+                className="bg-white p-5 sm:p-6 rounded-3xl border border-gray-100 space-y-3"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="h-5 w-28 rounded-md animate-shimmer" />
+                  <div className="h-6 w-20 rounded-full animate-shimmer" />
                 </div>
+                <div className="h-6 w-3/4 rounded-md animate-shimmer" />
+                <div className="h-4 w-40 rounded-md animate-shimmer" />
               </div>
             ))}
-            <div ref={endRef} />
           </div>
+        ) : errorMessage ? (
+          <div className="bg-white rounded-3xl p-8 sm:p-10 border border-red-100 text-center max-w-lg mx-auto shadow-xs">
+            <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-3" />
+            <h2 className="text-xl font-black text-gray-900 mb-2">
+              Unable to load support tickets
+            </h2>
+            <p className="text-sm text-gray-500 mb-6">{errorMessage}</p>
+            <button
+              type="button"
+              onClick={loadTickets}
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[var(--color-primary)] text-white font-bold text-sm hover:bg-red-700 transition-colors"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Try Again
+            </button>
+          </div>
+        ) : tickets.length === 0 ? (
+          <div className="bg-white rounded-3xl p-10 sm:p-12 border border-gray-100 text-center max-w-lg mx-auto shadow-xs">
+            <div className="w-16 h-16 rounded-2xl bg-red-50 text-[var(--color-primary)] flex items-center justify-center mx-auto mb-4">
+              <MessageSquare className="w-8 h-8" />
+            </div>
+            <h2 className="text-2xl font-black text-gray-900 mb-2">
+              No support tickets yet
+            </h2>
+            <p className="text-sm text-gray-500 font-medium mb-8">
+              Need help with an order, payment, or delivery? Open a ticket and our support team will reply right here.
+            </p>
+            <Link
+              href="/support/new"
+              className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-[var(--color-primary)] text-white font-bold text-sm hover:bg-red-700 transition-all shadow-md"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New ticket</span>
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {tickets.map((ticket) => {
+              const statusMeta = getTicketStatusMeta(ticket.status);
+              const activityText = formatSupportRelativeTime(
+                ticket.last_activity || ticket.created_at
+              );
 
-          {/* Chat Input */}
-          <div className="p-4 bg-white border-t border-gray-100">
-            <form onSubmit={handleSend} className="flex items-center gap-2">
-              <input 
-                type="text" 
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Type your message..." 
-                className="flex-grow bg-gray-50 border border-gray-200 focus:border-[var(--color-primary)] transition-colors rounded-full py-3.5 px-6 text-sm font-medium outline-none"
-              />
-              <button 
-                type="submit" 
-                disabled={!input.trim()}
-                className="w-12 h-12 bg-[var(--color-primary)] text-white rounded-full flex items-center justify-center shrink-0 hover:bg-red-700 transition-all active:scale-90 disabled:opacity-50 disabled:active:scale-100 shadow-sm"
-              >
-                <Send className="w-5 h-5 ml-1" />
-              </button>
-            </form>
+              return (
+                <Link
+                  key={ticket.id}
+                  href={`/support/${ticket.id}`}
+                  className="block bg-white p-5 sm:p-6 rounded-3xl border border-gray-100 hover:border-gray-300 hover:shadow-lg hover:shadow-black/5 transition-all group"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-black tracking-wider uppercase text-gray-900 bg-gray-100 px-3 py-1 rounded-full">
+                        {ticket.ticket_number || `#${ticket.id.slice(0, 8).toUpperCase()}`}
+                      </span>
+                      <span className="text-xs font-bold text-gray-600 bg-[#FCFAF6] border border-gray-200 px-2.5 py-1 rounded-full">
+                        {getTicketTypeLabel(ticket.type)}
+                      </span>
+                      {ticket.order_id && (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-gray-500 bg-gray-50 px-2.5 py-1 rounded-full border border-gray-100">
+                          <Package className="w-3 h-3 text-[var(--color-primary)]" />
+                          Order #{ticket.order_id.slice(0, 8).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-black border ${statusMeta.className}`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClassName}`}
+                      />
+                      {statusMeta.label}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <h2 className="text-lg sm:text-xl font-black text-gray-900 group-hover:text-[var(--color-primary)] transition-colors truncate">
+                        {ticket.subject}
+                      </h2>
+                      <div className="flex items-center gap-1.5 text-xs sm:text-sm font-medium text-gray-500 mt-1.5">
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>Last activity: {activityText || "Just now"}</span>
+                      </div>
+                    </div>
+
+                    <div className="w-9 h-9 rounded-full bg-gray-50 group-hover:bg-red-50 flex items-center justify-center shrink-0 transition-colors">
+                      <ChevronRight className="w-5 h-5 text-gray-400 group-hover:text-[var(--color-primary)]" />
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
-        </div>
+        )}
       </main>
+
+      <Footer />
     </div>
   );
 }

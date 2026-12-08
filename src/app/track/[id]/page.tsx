@@ -1,6 +1,6 @@
 "use client";
 import { Header } from "@/components/layout/Header";
-import { ArrowLeft, MapPin, ChefHat, CheckCircle2, Bike, Star } from "lucide-react";
+import { ArrowLeft, MapPin, ChefHat, CheckCircle2, Bike, Star, AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, useEffect } from "react";
@@ -43,17 +43,27 @@ export default function TrackingPage() {
       
       <main className="flex-grow container mx-auto px-4 max-w-3xl py-8 md:py-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
         
-        <div className="flex justify-between items-center mb-8">
+        <div className="flex flex-wrap justify-between items-center gap-3 mb-8">
           <Link href="/orders" className="inline-flex items-center text-sm font-bold text-gray-500 hover:text-[var(--color-primary)] transition-colors bg-white px-4 py-2 rounded-full shadow-sm border border-gray-100">
             <ArrowLeft className="w-4 h-4 mr-2" />
             Back to Orders
           </Link>
-          <button 
-            onClick={() => setCurrentStep(3)}
-            className="text-xs font-bold text-gray-400 border border-gray-200 px-3 py-1.5 rounded-full hover:bg-gray-100 transition-colors"
-          >
-            Simulate Delivery
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href={`/support/new?orderId=${encodeURIComponent(orderId)}`}
+              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--color-primary)] bg-red-50 hover:bg-red-100 border border-red-200 px-4 py-2 rounded-full transition-colors"
+            >
+              <AlertTriangle className="w-4 h-4" />
+              <span>Report a problem</span>
+            </Link>
+            <button 
+              type="button"
+              onClick={() => setCurrentStep(3)}
+              className="text-xs font-bold text-gray-400 border border-gray-200 px-3 py-1.5 rounded-full hover:bg-gray-100 transition-colors"
+            >
+              Simulate Delivery
+            </button>
+          </div>
         </div>
         
         <div className="bg-white rounded-3xl border border-gray-100 shadow-xl shadow-black/5 overflow-hidden">

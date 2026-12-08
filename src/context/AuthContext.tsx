@@ -25,8 +25,8 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loginWithGoogle: async () => ({ error: null }),
-  logout: async () => {},
-  refreshProfile: async () => {},
+  logout: async () => { },
+  refreshProfile: async () => { },
   isAuthenticated: false,
   isLoading: true,
 });
